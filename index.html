@@ -37,6 +37,7 @@
 <canvas class="name-art" id="nameArt" aria-label="Хулан"></canvas>
 <svg class="caption" viewBox="0 0 210 48" aria-hidden="true"><defs><path id="captionPath" d="M 12 24 A 93 93 0 0 1 198 24"/></defs><text><textPath href="#captionPath">RED SPIDER LILY · ХУЛАН · RED SPIDER LILY ·</textPath></text></svg>
 <button id="soundToggle" aria-label="Дуу асаах" title="Дуу асаах">♫</button>
+<audio id="bgMusic" src="Merry%20Christmas%20Mr.%20Lawrence%20-%20From%20Ryuichi%20Sakamoto%20Playing%20the%20Piano%202022.mp3" loop preload="metadata"></audio>
 <script>
 
 const TAU = Math.PI * 2;
@@ -97,45 +98,18 @@ function drawName() {
 }
 drawName(); addEventListener('resize', drawName);
 
-// Optional ambient drone and wind; bell strikes duck the beds like a soft sidechain.
-let audio = null, bellTimer = 0;
+// The supplied piano track starts only after the visitor presses play.
+const music = document.getElementById('bgMusic');
 const soundButton = document.getElementById('soundToggle');
 soundButton.addEventListener('click', async () => {
-  if (audio) {
-    clearInterval(bellTimer);
-    const oldAudio = audio; audio = null;
-    oldAudio.ctx.close();
-    soundButton.style.opacity = '.55'; soundButton.title = 'Дуу асаах';
-    return;
+  if (music.paused) {
+    try { await music.play(); soundButton.style.opacity = '1'; soundButton.title = 'Дуу түр зогсоох'; }
+    catch (error) { soundButton.title = 'MP3 файлыг тоглуулж чадсангүй'; }
+  } else {
+    music.pause(); soundButton.style.opacity = '.55'; soundButton.title = 'Дуу асаах';
   }
-  const ctx = new (window.AudioContext || window.webkitAudioContext)();
-  await ctx.resume();
-  const master = ctx.createGain(); master.gain.value = .42; master.connect(ctx.destination);
-  const bed = ctx.createGain(); bed.gain.value = .24; bed.connect(master);
-  const drone = ctx.createOscillator(); drone.type = 'sine'; drone.frequency.value = 55;
-  const droneGain = ctx.createGain(); droneGain.gain.value = .16; drone.connect(droneGain).connect(bed); drone.start();
-  const overtone = ctx.createOscillator(); overtone.type = 'sine'; overtone.frequency.value = 82.4;
-  const overGain = ctx.createGain(); overGain.gain.value = .055; overtone.connect(overGain).connect(bed); overtone.start();
-  const noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate), channel = noiseBuffer.getChannelData(0);
-  for (let i = 0; i < channel.length; i++) channel[i] = (Math.random()*2-1) * .35;
-  const noise = ctx.createBufferSource(); noise.buffer = noiseBuffer; noise.loop = true;
-  const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 520;
-  const windGain = ctx.createGain(); windGain.gain.value = .10;
-  noise.connect(filter).connect(windGain).connect(bed); noise.start();
-  audio = { ctx, master, bed };
-  const strike = () => {
-    if (!audio) return;
-    const now = ctx.currentTime;
-    bed.gain.cancelScheduledValues(now); bed.gain.setTargetAtTime(.075, now, .06);
-    bed.gain.setTargetAtTime(.24, now + 1.0, .65);
-    const bell = ctx.createOscillator(), bellGain = ctx.createGain();
-    bell.type = 'sine'; bell.frequency.value = [660, 784, 988, 1175][Math.random()*4|0];
-    bellGain.gain.setValueAtTime(.0001, now); bellGain.gain.exponentialRampToValueAtTime(.12, now+.025); bellGain.gain.exponentialRampToValueAtTime(.0001, now+3.2);
-    bell.connect(bellGain).connect(master); bell.start(now); bell.stop(now+3.3);
-  };
-  strike(); bellTimer = setInterval(strike, 8200);
-  soundButton.style.opacity = '1'; soundButton.title = 'Дуу унтраах';
 });
+music.addEventListener('ended', () => { soundButton.style.opacity = '.55'; soundButton.title = 'Дуу асаах'; });
 
 let _s = 20261110;
 function rand() { _s = (_s * 1664525 + 1013904223) >>> 0; return _s / 4294967296; }
@@ -191,7 +165,7 @@ function petalSurface(o) {
 }
 
 const C = {
-  crimson: [0.92, 0.015, 0.055], pink: [1.0, 0.11, 0.16], pale: [1.0, 0.38, 0.34], deep: [0.38, 0.005, 0.025],
+  crimson: [1.0, 0.025, 0.16], pink: [1.0, 0.22, 0.42], pale: [1.0, 0.72, 0.84], deep: [0.48, 0.005, 0.09],
   nectar: [0.90, 0.82, 0.22], backPink: [0.80, 0.42, 0.55], backGreen: [0.66, 0.70, 0.34],
   wiltY: [0.88, 0.76, 0.26], wiltP: [0.74, 0.40, 0.50], leafD: [0.10, 0.26, 0.08], leafL: [0.32, 0.52, 0.18],
 };
@@ -233,6 +207,7 @@ function addPetal(fr, o, mode, nPts, nHair) {
         if (du * du * 0.5 + dv * dv < sp[2] * sp[2]) { c = mix3(c, C.deep, mode === 'lily' ? 0.9 : 0.5); break; }
       }
     }
+    if (mode === 'lily' && rand() < 0.035) c = mix3(c, [1.0, 0.88, 0.96], 0.62); // sugar-gloss highlights
     const diff = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
     let sh = (0.36 + 0.8 * diff) * (0.55 + 0.45 * smooth(0, 0.3, u)) * (0.84 + 0.3 * rand());
     if (rand() < 0.04) sh *= 1.5;                     // sparkle grains
