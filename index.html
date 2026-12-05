@@ -76,6 +76,7 @@ for (let i = 0; i < 30; i++) {
 // Render the dedication from tiny glowing points to echo the flower's point-cloud petals.
 const nameCanvas = document.getElementById('nameArt');
 const nameCtx = nameCanvas.getContext('2d');
+let namePoints = [];
 function drawName() {
   const dpr = Math.min(devicePixelRatio || 1, 2), w = nameCanvas.clientWidth, h = nameCanvas.clientHeight;
   nameCanvas.width = w * dpr; nameCanvas.height = h * dpr;
@@ -85,25 +86,63 @@ function drawName() {
   m.textAlign = 'center'; m.textBaseline = 'middle'; m.font = `italic 600 ${Math.min(58, h * .66)}px Georgia, serif`;
   m.fillText('Хулан', w / 2, h / 2);
   const pixels = m.getImageData(0, 0, mask.width, mask.height).data;
-  nameCtx.save(); nameCtx.shadowColor = 'rgba(255,20,55,.85)'; nameCtx.shadowBlur = 13;
+  namePoints = [];
   const step = Math.max(2, Math.round(3 * dpr));
   for (let y = 0; y < mask.height; y += step) for (let x = 0; x < mask.width; x += step) {
     if (pixels[(y * mask.width + x) * 4 + 3] < 90) continue;
-    const fade = .72 + .28 * Math.sin(x * .08 + y * .035);
-    const r = (1.1 + ((x * 17 + y * 13) % 10) / 10) * dpr;
-    nameCtx.globalAlpha = fade; nameCtx.fillStyle = ((x + y) % 7 === 0) ? '#ffd0c8' : ((x + y) % 3 === 0 ? '#ff7880' : '#ed1839');
-    nameCtx.beginPath(); nameCtx.arc(x / dpr, y / dpr, r, 0, Math.PI * 2); nameCtx.fill();
+    const seed = (x * 17 + y * 13) % 997;
+    const color = seed % 13 === 0 ? '#fff0c2' : seed % 5 === 0 ? '#ffc0d0' : seed % 3 === 0 ? '#ff657d' : '#ed1839';
+    namePoints.push({ x: x / dpr, y: y / dpr, seed, color });
+  }
+}
+drawName(); addEventListener('resize', drawName);
+function animateName(time, pulse, gather) {
+  const w = nameCanvas.clientWidth, h = nameCanvas.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+  nameCtx.setTransform(dpr, 0, 0, dpr, 0, 0); nameCtx.clearRect(0, 0, w, h);
+  nameCtx.save();
+  nameCtx.font = `italic 600 ${Math.min(58, h * .66)}px Georgia, serif`;
+  nameCtx.textAlign = 'center'; nameCtx.textBaseline = 'middle'; nameCtx.lineJoin = 'round';
+  nameCtx.strokeStyle = 'rgba(255,248,250,.78)'; nameCtx.lineWidth = 1.15;
+  nameCtx.shadowColor = 'rgba(255,245,250,.7)'; nameCtx.shadowBlur = 5;
+  nameCtx.strokeText('Хулан', w / 2, h / 2);
+  nameCtx.restore();
+  nameCtx.save(); nameCtx.shadowColor = 'rgba(255,20,55,.85)'; nameCtx.shadowBlur = 5 + pulse * 5;
+  for (const p of namePoints) {
+    // Reuse the flower's layered flow: broad petal sway plus a finer surface ripple.
+    const phase = p.seed * 0.025;
+    const dx = (Math.sin(p.y * 0.045 + time * 0.55 + phase) + 0.45 * Math.sin(p.x * 0.025 + time * 0.37)) * 0.65;
+    const dy = (Math.sin(p.x * 0.04 + time * 0.47 + phase) + 0.4 * Math.cos(p.y * 0.035 - time * 0.41)) * 0.55;
+    const distance = Math.max(1, Math.hypot(w / 2 - p.x, h / 2 - p.y));
+    const outwardX = (p.x - w / 2) / distance;
+    const outwardY = (p.y - h / 2) / distance;
+    const r = (0.55 + (p.seed % 10) / 18) * dpr;
+    nameCtx.globalAlpha = 0.68 + 0.32 * Math.sin(time * 0.75 + phase);
+    nameCtx.fillStyle = p.color; nameCtx.beginPath(); nameCtx.arc(p.x + dx + outwardX * gather * 6, p.y + dy + outwardY * gather * 6, r, 0, TAU); nameCtx.fill();
   }
   nameCtx.restore();
 }
-drawName(); addEventListener('resize', drawName);
 
 // The supplied piano track starts only after the visitor presses play.
 const music = document.getElementById('bgMusic');
 const soundButton = document.getElementById('soundToggle');
+let audioContext, analyser, audioBins;
+function connectAudio() {
+  if (analyser) return;
+  audioContext = new (window.AudioContext || window.webkitAudioContext)();
+  analyser = audioContext.createAnalyser();
+  analyser.fftSize = 1024;
+  analyser.smoothingTimeConstant = 0.72;
+  audioBins = new Uint8Array(analyser.frequencyBinCount);
+  audioContext.createMediaElementSource(music).connect(analyser);
+  analyser.connect(audioContext.destination);
+}
 soundButton.addEventListener('click', async () => {
   if (music.paused) {
-    try { await music.play(); soundButton.style.opacity = '1'; soundButton.title = 'Дуу түр зогсоох'; }
+    try {
+      connectAudio();
+      await audioContext.resume();
+      await music.play(); soundButton.style.opacity = '1'; soundButton.title = 'Дуу түр зогсоох';
+    }
     catch (error) { soundButton.title = 'MP3 файлыг тоглуулж чадсангүй'; }
   } else {
     music.pause(); soundButton.style.opacity = '.55'; soundButton.title = 'Дуу асаах';
@@ -353,7 +392,7 @@ buildScene();
 
 const VS = `
 attribute vec3 aPos, aCol, aVec; attribute vec2 aSF;
-uniform mat3 uR; uniform float uT, uF, uAsp, uPs, uAlpha, uBias, uHair;
+uniform mat3 uR; uniform float uT, uF, uAsp, uPs, uAlpha, uBias, uHair, uAudio, uBurst;
 varying vec4 vC; varying float vLight;
 vec3 flow(vec3 p, float t){
   return vec3(
@@ -364,7 +403,12 @@ vec3 flow(vec3 p, float t){
 void main(){
   float s = aSF.x, tip = aSF.y;
   vec3 p = aPos;
-  p += 0.045 * flow(p, uT);                                   // slow breathing wobble
+  p += (0.012 + uAudio * 0.035) * flow(p, uT);                 // restrained breathing between musical pulses
+  p *= 1.0 + uAudio * 0.009;                                   // a subtle swell on fuller notes
+  if (aCol.r > aCol.g * 1.45) {
+    vec3 outward = normalize(vec3(p.x + 0.2, p.y - 0.05, p.z * 0.45));
+    p += outward * uBurst * (0.15 + 0.10 * aSF.x);             // a visible but gentle outward drift, then settle back
+  }
   p += 0.012 * flow(p*3.7 + 4.0, uT*1.9);                     // finer ripple over the surface
   p += 0.0035 * vec3(sin(uT*2.3 + s*90.0), cos(uT*2.9 + s*70.0), sin(uT*1.7 + s*50.0));  // grain shimmer
   vec3 hv = aVec * uHair * (0.7 + 0.5*sin(uT*1.4 + s*40.0));
@@ -388,7 +432,7 @@ const prog = gl.createProgram();
 gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
 gl.linkProgram(prog); gl.useProgram(prog);
 const loc = {}; for (const n of ['aPos', 'aCol', 'aVec', 'aSF']) loc[n] = gl.getAttribLocation(prog, n);
-const U = {}; for (const n of ['uR', 'uT', 'uF', 'uAsp', 'uPs', 'uAlpha', 'uBias', 'uHair']) U[n] = gl.getUniformLocation(prog, n);
+const U = {}; for (const n of ['uR', 'uT', 'uF', 'uAsp', 'uPs', 'uAlpha', 'uBias', 'uHair', 'uAudio', 'uBurst']) U[n] = gl.getUniformLocation(prog, n);
 
 function orderPointsBySeed(arr) {
   const count = arr.length / 11, bins = 128, sizes = new Uint32Array(bins), offsets = new Uint32Array(bins);
@@ -465,10 +509,12 @@ cv.addEventListener('pointerup', () => { drag = false; });
 cv.addEventListener('wheel', e => { zoom = clamp(zoom * Math.exp(-e.deltaY * .001), .72, 1.55); e.preventDefault(); }, { passive: false });
 cv.style.touchAction = 'none';
 let paused = false, t = 0, last = performance.now(), avgFrame = 1/60, quality = 1, qualityTimer = 0, frameCount = 0;
+let audioMotion = 0, audioBurst = 0, audioFloor = 0, pulseCooldown = 0;
 addEventListener('keydown', e => { if (e.key === ' ') { paused = !paused; e.preventDefault(); } });
 
 function frameLoop(now) {
   const rawDt = Math.max(.001, (now - last) / 1000), dt = Math.min(0.05, rawDt); last = now; if (!paused) t += dt;
+  pulseCooldown = Math.max(0, pulseCooldown - dt);
   avgFrame += (rawDt - avgFrame) * .06; qualityTimer += rawDt;
   if (qualityTimer > 1.4) {
     if (avgFrame > 1/34) quality = Math.max(.4, quality - .18);
@@ -476,6 +522,24 @@ function frameLoop(now) {
     qualityTimer = 0;
   }
   mouse.x += (mouse.tx - mouse.x) * 0.05; mouse.y += (mouse.ty - mouse.y) * 0.05;
+  if (analyser && !music.paused) {
+    analyser.getByteFrequencyData(audioBins);
+    // Favor bass and lower piano notes; keep the response soft and slowly smoothed.
+    const end = Math.min(20, audioBins.length);
+    let power = 0;
+    for (let i = 1; i < end; i++) { const v = audioBins[i] / 255; power += v * v; }
+    const level = Math.sqrt(power / (end - 1));
+    const target = clamp((level - 0.035) * 5.2);
+    // Detect a fresh note attack against a slowly adapting noise floor.
+    if (level > 0.012 && level > audioFloor + 0.008 && pulseCooldown === 0) {
+      audioBurst = Math.max(audioBurst, clamp((level - audioFloor) * 6 + 0.12));
+      pulseCooldown = 0.18;
+    }
+    audioFloor += (level - audioFloor) * (level < audioFloor ? 0.08 : 0.006);
+    audioMotion += (target - audioMotion) * 0.12;
+    audioBurst *= Math.exp(-dt * 5.5);
+  } else { audioMotion += (0 - audioMotion) * 0.025; audioBurst *= Math.exp(-dt * 5.5); }
+  animateName(t, audioMotion, audioBurst);
   orbit.x += orbit.vx; orbit.y += orbit.vy; orbit.vx *= .92; orbit.vy *= .92;
   const ay = Math.sin(t * 0.23) * 0.10 + mouse.x * 0.12 + orbit.y, ax = Math.sin(t * 0.17 + 1) * 0.04 + mouse.y * 0.08 + orbit.x;
   const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
@@ -486,7 +550,7 @@ function frameLoop(now) {
   gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
   gl.uniformMatrix3fv(U.uR, false, R);
-  gl.uniform1f(U.uT, t); gl.uniform1f(U.uAsp, asp);
+  gl.uniform1f(U.uT, t); gl.uniform1f(U.uAsp, asp); gl.uniform1f(U.uAudio, audioMotion); gl.uniform1f(U.uBurst, audioBurst);
   gl.uniform1f(U.uF, Math.min(6 / 2.0, 6 * asp / 1.8) * zoom);
   gl.uniform1f(U.uPs, Math.max(1.6, Math.min(cv.height, cv.width * 1.2) / 900 * 2.5));
   gl.uniform1f(U.uHair, 1.0 + 0.45 * Math.sin(t * 0.55));
