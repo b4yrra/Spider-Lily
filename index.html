@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Lily Point-Lines</title>
+<title>Four Color Tulips</title>
 <style>
   html,body{margin:0;height:100%;background:#030713;overflow:hidden}
   body::before{content:"";position:fixed;inset:-15%;pointer-events:none;background:radial-gradient(ellipse at 50% 48%,rgba(145,0,24,.18) 0%,rgba(83,0,16,.08) 28%,rgba(0,0,0,0) 62%);animation:glow 9s ease-in-out infinite alternate}
@@ -14,7 +14,7 @@
   .name-art{position:fixed;z-index:2;left:0;right:0;top:70%;width:min(100%,520px);height:100px;margin:auto;pointer-events:none;opacity:0;filter:blur(5px);animation:nameReveal 3.2s .7s ease-out forwards}
   @keyframes nameReveal{to{opacity:1;filter:blur(0)}}
   .snow-layer{position:fixed;z-index:1;inset:0;overflow:hidden;pointer-events:none}
-  .snowflake{position:absolute;top:-12px;border-radius:50%;background:#fff8f8;box-shadow:0 0 5px rgba(255,210,220,.75);animation:snowfall linear infinite;will-change:transform}
+  .snowflake{position:absolute;top:-12px;border-radius:50%;background:#fffafb;box-shadow:0 0 8px rgba(255,230,238,.9);animation:snowfall linear infinite;will-change:transform}
   @keyframes snowfall{to{transform:translate3d(var(--drift),110vh,0)}}
   canvas#gl{filter:saturate(1.14) contrast(1.06) drop-shadow(0 0 8px rgba(255,15,55,.18)) drop-shadow(0 0 22px rgba(210,0,38,.12)) drop-shadow(1px 0 rgba(255,0,42,.13)) drop-shadow(-1px 0 rgba(40,100,255,.10));animation:flowerReveal 3.6s ease-out both}
   #reflection{position:fixed;z-index:1;left:0;bottom:0;width:100%;height:24vh;opacity:.2;filter:blur(1.2px) saturate(.62);pointer-events:none;mask-image:linear-gradient(to bottom,rgba(0,0,0,.5),transparent 95%);animation:water 7s ease-in-out infinite alternate}
@@ -35,7 +35,7 @@
 <canvas id="reflection" aria-hidden="true"></canvas>
 <div class="grain" aria-hidden="true"></div>
 <canvas class="name-art" id="nameArt" aria-label="Хулан"></canvas>
-<svg class="caption" viewBox="0 0 210 48" aria-hidden="true"><defs><path id="captionPath" d="M 12 24 A 93 93 0 0 1 198 24"/></defs><text><textPath href="#captionPath">RED SPIDER LILY · ХУЛАН · RED SPIDER LILY ·</textPath></text></svg>
+<svg class="caption" viewBox="0 0 210 48" aria-hidden="true"><defs><path id="captionPath" d="M 12 24 A 93 93 0 0 1 198 24"/></defs><text><textPath href="#captionPath">FOUR COLORS · ХУЛАН · TULIPS ·</textPath></text></svg>
 <button id="soundToggle" aria-label="Дуу асаах" title="Дуу асаах">♫</button>
 <audio id="bgMusic" src="Merry%20Christmas%20Mr.%20Lawrence%20-%20From%20Ryuichi%20Sakamoto%20Playing%20the%20Piano%202022.mp3" loop preload="metadata"></audio>
 <script>
@@ -66,10 +66,10 @@ document.head.appendChild(sparkleStyle);
 const snowLayer = document.createElement('div');
 snowLayer.className = 'snow-layer'; snowLayer.setAttribute('aria-hidden', 'true');
 document.body.appendChild(snowLayer);
-for (let i = 0; i < 30; i++) {
+for (let i = 0; i < 150; i++) {
   const flake = document.createElement('i'); flake.className = 'snowflake';
-  const size = 1 + Math.random() * 2.1;
-  flake.style.cssText = `left:${Math.random()*100}%;width:${size}px;height:${size}px;opacity:${.14+Math.random()*.34};--drift:${Math.round(Math.random()*60-30)}px;animation-duration:${16+Math.random()*14}s;animation-delay:${-Math.random()*30}s`;
+  const size = 1.5 + Math.random() * 3.4;
+  flake.style.cssText = `left:${Math.random()*100}%;width:${size}px;height:${size}px;opacity:${.38+Math.random()*.48};--drift:${Math.round(Math.random()*100-50)}px;animation-duration:${14+Math.random()*17}s;animation-delay:${-Math.random()*31}s`;
   snowLayer.appendChild(flake);
 }
 
@@ -204,12 +204,12 @@ function petalSurface(o) {
 }
 
 const C = {
-  crimson: [1.0, 0.025, 0.16], pink: [1.0, 0.22, 0.42], pale: [1.0, 0.72, 0.84], deep: [0.48, 0.005, 0.09],
+  crimson: [0.82, 0.012, 0.055], pink: [1.0, 0.12, 0.22], pale: [1.0, 0.48, 0.52], deep: [0.36, 0.003, 0.025],
   nectar: [0.90, 0.82, 0.22], backPink: [0.80, 0.42, 0.55], backGreen: [0.66, 0.70, 0.34],
   wiltY: [0.88, 0.76, 0.26], wiltP: [0.74, 0.40, 0.50], leafD: [0.10, 0.26, 0.08], leafL: [0.32, 0.52, 0.18],
 };
 
-function addPetal(fr, o, mode, nPts, nHair) {
+function addPetal(fr, o, mode, nPts, nHair, colors = C) {
   const S = petalSurface(o);
   const spots = [];
   if (mode !== 'leaf') for (let i = 0; i < (mode === 'lily' ? 110 : 40); i++)
@@ -230,11 +230,11 @@ function addPetal(fr, o, mode, nPts, nHair) {
       c = mix3(C.wiltY, C.wiltP, smooth(0.25, 0.9, av) * 0.8 + 0.15 * Math.sin(u * 9 + v * 3));
       c = mix3(c, C.pale, smooth(0.86, 1, av) * 0.8);
     } else if (front) {
-      c = mix3(C.crimson, C.pink, smooth(0.3, 0.85, av));
-      if (av < 0.12 && u > 0.25) c = mix3(c, C.deep, 0.35 * (1 - av / 0.12));
-      c = mix3(c, C.pale, Math.max(smooth(0.8, 1.0, av), smooth(0.86, 1, u) * 0.6));
+      c = mix3(colors.crimson, colors.pink, smooth(0.3, 0.85, av));
+      if (av < 0.12 && u > 0.25) c = mix3(c, colors.deep, 0.35 * (1 - av / 0.12));
+      c = mix3(c, colors.pale, Math.max(smooth(0.8, 1.0, av), smooth(0.86, 1, u) * 0.6));
       const nect = (1 - smooth(0.12, 0.5, u)) * (1 - smooth(0.08, 0.3 + 0.2 * (1 - u), av));
-      c = mix3(c, C.nectar, nect);
+      c = mix3(c, colors.nectar || C.nectar, nect);
     } else {
       c = mix3(C.backPink, C.backGreen, (1 - smooth(0.0, 0.35, av)) * 0.75);
       c = mix3(c, C.pale, smooth(0.8, 1, av) * 0.7);
@@ -243,7 +243,7 @@ function addPetal(fr, o, mode, nPts, nHair) {
       const w = S.width(u);
       for (let s = 0; s < spots.length; s++) {
         const sp = spots[s], du = (u - sp[0]) * o.L, dv = (v - sp[1]) * w;
-        if (du * du * 0.5 + dv * dv < sp[2] * sp[2]) { c = mix3(c, C.deep, mode === 'lily' ? 0.9 : 0.5); break; }
+        if (du * du * 0.5 + dv * dv < sp[2] * sp[2]) { c = mix3(c, colors.deep, mode === 'lily' ? 0.9 : 0.5); break; }
       }
     }
     if (mode === 'lily' && rand() < 0.035) c = mix3(c, [1.0, 0.88, 0.96], 0.62); // sugar-gloss highlights
@@ -270,13 +270,13 @@ function addPetal(fr, o, mode, nPts, nHair) {
 
 function petalOpts(L, az, inner, droop) {
   return {
-    // Spider lily petals are narrow ribbons that curl back at their tips.
-    L: L * rnd(0.94, 1.12), W: L * (inner ? rnd(0.105, 0.13) : rnd(0.09, 0.115)), az,
-    phi0: droop ? rnd(0.05, 0.25) : rnd(0.35, 0.52),
-    a1: droop ? rnd(0.3, 0.7) : rnd(1.0, 1.35),
-    a2: droop ? rnd(0.2, 1.2) : rnd(2.3, 3.2),
-    tw: rnd(-1.0, 1.0), bend: rnd(-0.18, 0.18), k: rnd(0.22, 0.4),
-    ruf: rnd(0.16, 0.3), fr: rnd(16, 26), ph: rnd(0, TAU),
+    // Tulip petals are broad, gently cupped, and meet in a closed crown.
+    L: L * rnd(0.94, 1.08), W: L * (inner ? rnd(0.23, 0.27) : rnd(0.25, 0.3)), az,
+    phi0: droop ? rnd(0.05, 0.25) : rnd(0.02, 0.16),
+    a1: droop ? rnd(0.3, 0.7) : rnd(-0.08, 0.12),
+    a2: droop ? rnd(0.2, 1.2) : rnd(0.12, 0.38),
+    tw: rnd(-0.28, 0.28), bend: rnd(-0.12, 0.12), k: rnd(0.45, 0.68),
+    ruf: rnd(0.025, 0.08), fr: rnd(8, 14), ph: rnd(0, TAU),
   };
 }
 
@@ -284,9 +284,14 @@ function addStamens(fr, L) {
   const base = rnd(0, TAU);
   for (let i = 0; i < 7; i++) {
     const pist = i === 6, a = pist ? rnd(0, TAU) : base + i * TAU / 6 + rnd(-.25, .25);
-    const len = L * (pist ? 1.0 : rnd(0.9, 1.2)), spread = pist ? 0.16 : rnd(0.34, 0.5);
+    // Short stamens stay tucked inside the tulip cup.
+    const len = L * (pist ? 0.42 : rnd(0.28, 0.4)), spread = pist ? 0.08 : rnd(0.08, 0.16);
     const ca = Math.cos(a), sa = Math.sin(a);
-    const at = t => { const r = spread * len * t * t, z = len * t * (1 - 0.15 * t); return [ca * r, sa * r, z]; };
+    const at = t => {
+      const r = spread * len * (0.22 * t + 0.78 * t * t);
+      const z = len * (t - 0.24 * t * t) + Math.sin(t * Math.PI) * len * 0.12;
+      return [ca * r, sa * r, z];
+    };
     for (let k = 0; k < 520; k++) {
       const t = rand(), p = at(t), j = 0.007 * L;
     const c = pist ? [0.95, 0.15, 0.08] : mix3([0.92, 0.025, 0.04], [1.0, 0.66, 0.08], t);
@@ -305,12 +310,13 @@ function addStamens(fr, L) {
   }
 }
 
-function addLily(center, axis, L, opts = {}) {
+function addLily(center, axis, L, opts = {}, colors = C) {
   const fr = frame(center, axis), base = rnd(0, TAU), droop = !!opts.wilt;
   const n = opts.n || 15000;
+  // Two overlapping whorls of three broad petals form the tulip cup.
   for (let k = 0; k < 2; k++) for (let i = 0; i < 3; i++) {
-    const az = base + i * TAU / 3 + (k ? TAU / 6 : 0) + rnd(-.12, .12);
-    addPetal(fr, petalOpts(L, az, k === 1, droop), droop ? 'wilt' : 'lily', k ? n : n * 0.8 | 0, droop ? 400 : 700);
+    const az = base + i * TAU / 3 + (k ? Math.PI / 3 : 0) + rnd(-.08, .08);
+    addPetal(fr, petalOpts(L, az, k === 1, droop), droop ? 'wilt' : 'lily', n * 0.8 | 0, droop ? 400 : 700, colors);
   }
   if (!droop) addStamens(fr, L);
 }
@@ -354,10 +360,17 @@ function addStem(a, ctrl, b, rad) {
 function buildScene() {
   const root = [0.12, -2.5, -0.35];
   const F = [
-    { c: [-0.52, 0.80, 0.00], a: [-0.72, 0.28, 0.63], L: 1.15 },
-    { c: [0.52, 0.18, 0.28], a: [0.30, 0.02, 0.95], L: 1.2 },
-    { c: [-0.60, -0.85, 0.12], a: [-0.42, -0.5, 0.75], L: 1.18 },
+    { c: [-0.72, 0.72, 0.00], a: [-0.72, 0.28, 0.63], L: 1.06, color: 'red' },
+    { c: [0.48, 0.58, 0.28], a: [0.30, 0.02, 0.95], L: 1.1, color: 'yellow' },
+    { c: [-0.62, -0.62, 0.12], a: [-0.42, -0.5, 0.75], L: 1.08, color: 'pink' },
+    { c: [0.70, -0.52, 0.05], a: [0.48, -0.32, 0.76], L: 1.02, color: 'purple' },
   ];
+  const tulipColors = {
+    red:    { crimson:[0.82,0.012,0.055], pink:[1,0.12,0.22], pale:[1,0.48,0.52], deep:[0.36,0.003,0.025], nectar:[0.94,0.66,0.16] },
+    yellow: { crimson:[0.92,0.38,0.015], pink:[1,0.72,0.06], pale:[1,0.94,0.42], deep:[0.58,0.16,0.005], nectar:[1,0.78,0.08] },
+    pink:   { crimson:[0.72,0.035,0.22], pink:[1,0.24,0.53], pale:[1,0.68,0.82], deep:[0.34,0.008,0.09], nectar:[1,0.72,0.22] },
+    purple: { crimson:[0.24,0.025,0.52], pink:[0.55,0.17,0.92], pale:[0.82,0.61,1], deep:[0.09,0.006,0.24], nectar:[0.94,0.68,0.2] },
+  };
   const wilt = { c: [0.78, -0.8, -0.1], a: [0.22, -0.95, 0.2], L: 0.95 };
   const bud = { c: [0.34, 1.2, -0.3], a: [0.25, 0.95, 0.15], L: 0.72 };
   for (const f of [...F, wilt, bud]) {
@@ -371,7 +384,7 @@ function buildScene() {
   addLeaf([0.55, 0.9, -0.4], [0.6, 0.6, 0.2], 0.4, 0.7);
   addBud(bud.c, bud.a, bud.L);
   addLily(wilt.c, wilt.a, wilt.L, { wilt: true, n: 9000 });
-  for (const f of F) addLily(f.c, f.a, f.L);
+  for (const f of F) addLily(f.c, f.a, f.L, {}, tulipColors[f.color]);
 
   const bins = new Map(), bh = 0.022;
   surfSamples.forEach((p, i) => { const k = Math.floor(p[1] / bh); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(i); });
